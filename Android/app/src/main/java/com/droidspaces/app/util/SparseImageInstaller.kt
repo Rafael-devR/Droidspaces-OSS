@@ -100,10 +100,10 @@ object SparseImageInstaller {
             try {
                 // 5. Extract Tarball
                 logger.i("[SPARSE] Extracting tarball to mount point...")
-                val beforeExtract = root("echo '[SPARSE-TRACE] before-extract pid='\$\$' mntns='\$(readlink /proc/self/ns/mnt)'; grep -F ' ${quote(mountPoint)} ' /proc/mounts || true; mountpoint ${quote(mountPoint)} 2>&1 || true")
+                val beforeExtract = root("${Constants.BUSYBOX_BINARY_PATH} echo [SPARSE-TRACE]-before-extract-pid=\$\$-mntns=\$(${Constants.BUSYBOX_BINARY_PATH} readlink /proc/self/ns/mnt); ${Constants.BUSYBOX_BINARY_PATH} grep -F ${quote(" $mountPoint ")} /proc/self/mountinfo || true; ${Constants.BUSYBOX_BINARY_PATH} mountpoint ${quote(mountPoint)} 2>&1 || true")
                 logger.i("[SPARSE-TRACE] pre-extract namespace/mount state: ${beforeExtract.out.joinToString(" | ")}")
                 val extractResult = ContainerInstaller.extract(context, tarball, mountPoint)
-                val afterExtract = root("echo '[SPARSE-TRACE] after-extract pid='\$\$' mntns='\$(readlink /proc/self/ns/mnt)'; grep -F ' ${quote(mountPoint)} ' /proc/mounts || true; mountpoint ${quote(mountPoint)} 2>&1 || true")
+                val afterExtract = root("${Constants.BUSYBOX_BINARY_PATH} echo [SPARSE-TRACE]-after-extract-pid=\$\$-mntns=\$(${Constants.BUSYBOX_BINARY_PATH} readlink /proc/self/ns/mnt); ${Constants.BUSYBOX_BINARY_PATH} grep -F ${quote(" $mountPoint ")} /proc/self/mountinfo || true; ${Constants.BUSYBOX_BINARY_PATH} mountpoint ${quote(mountPoint)} 2>&1 || true")
                 logger.i("[SPARSE-TRACE] post-extract namespace/mount state: ${(afterExtract.out + afterExtract.err).joinToString(" | ")}")
                 if (!extractResult.isSuccess) {
                     throw Exception("Tarball extraction failed: ${extractResult.errorText()}")

@@ -165,6 +165,12 @@ jobs:
     steps:
     - uses: actions/checkout@v5
 
+    - name: Test the Android rootfs extraction jail
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends busybox-static
+        sudo env BUSYBOX_PATH=/bin/busybox sh scripts/test-rootfs-jail.sh
+
     - uses: actions/download-artifact@v4
       with:
         name: droidspaces-artifacts

@@ -47,21 +47,46 @@ trap '"$BB" rm -rf "$ROOTFS/$JAIL"' EXIT
 PATH="/$JAIL" BUSYBOX_PATH="/$JAIL/busybox" "$BB" unshare -m -p -f -- "$BB" ash -c '
     bb=$1 root=$2 inside=$3
     shift 3
-    echo "[JAIL-TRACE] pid=$$ mntns=$(readlink /proc/self/ns/mnt) root=$root"
-    echo "[JAIL-TRACE] mountpoint-before=$("$bb" mountpoint "$root" 2>&1 || true)"
-    grep -F " $root " /proc/mounts || true
-    echo "[JAIL-TRACE] bind-start"
+    mntns=$("$bb" readlink /proc/self/ns/mnt)
+    "$bb" echo "[JAIL-TRACE] pid=$$ mntns=$mntns root=$root"
+    "$bb" grep -F " $root " /proc/mounts || true
+    "$bb" grep -F " $root " /proc/self/mountinfo || true
+    "$bb" mountpoint "$root" || exit 1
+    # Keep inherited host mounts out of the namespace and give the new PID
+    # namespace a procfs whose mount table reflects this namespace.
+    if ! "$bb" mount --make-rprivate /; then
+        "$bb" echo "[JAIL-ERROR] make-rprivate failed pid=$$"
+        exit 1
+    fi
+    if ! "$bb" mount -t proc -o nosuid,nodev,noexec proc /proc; then
+        mntns=$("$bb" readlink /proc/self/ns/mnt)
+        "$bb" echo "[JAIL-ERROR] proc mount failed pid=$$ mntns=$mntns"
+        exit 1
+    fi
+    mntns=$("$bb" readlink /proc/self/ns/mnt)
+    "$bb" echo "[JAIL-TRACE] after-proc pid=$$ mntns=$mntns"
+    "$bb" grep -F " $root " /proc/mounts || true
+    "$bb" grep -F " $root " /proc/self/mountinfo || true
+    "$bb" mountpoint "$root" || exit 1
+    "$bb" echo "[JAIL-TRACE] bind-start"
     if ! "$bb" mount --bind "$root" "$root"; then
-        echo "[JAIL-ERROR] bind failed: pid=$$ mntns=$(readlink /proc/self/ns/mnt)"
-        grep -F " $root " /proc/mounts || true
+        mntns=$("$bb" readlink /proc/self/ns/mnt)
+        "$bb" echo "[JAIL-ERROR] bind failed pid=$$ mntns=$mntns"
+        "$bb" grep -F " $root " /proc/self/mountinfo || true
         exit 1
     fi
-    echo "[JAIL-TRACE] bind-ok"
+    "$bb" echo "[JAIL-TRACE] bind-ok"
+    "$bb" grep -F " $root " /proc/mounts || true
+    "$bb" grep -F " $root " /proc/self/mountinfo || true
     if ! "$bb" mount -o remount,bind,nodev,nosuid "$root"; then
-        echo "[JAIL-ERROR] remount failed: pid=$$ mntns=$(readlink /proc/self/ns/mnt)"
-        grep -F " $root " /proc/mounts || true
+        mntns=$("$bb" readlink /proc/self/ns/mnt)
+        "$bb" echo "[JAIL-ERROR] remount failed pid=$$ mntns=$mntns"
+        "$bb" grep -F " $root " /proc/self/mountinfo || true
         exit 1
     fi
-    echo "[JAIL-TRACE] remount-ok mountpoint=$("$bb" mountpoint "$root" 2>&1 || true)"
+    "$bb" echo "[JAIL-TRACE] remount-ok"
+    "$bb" grep -F " $root " /proc/mounts || true
+    "$bb" grep -F " $root " /proc/self/mountinfo || true
+    "$bb" mountpoint "$root"
     exec "$bb" chroot "$root" "$inside" "$@"
 ' jail "$BB" "$ROOTFS" "/$JAIL/busybox" "$@"
