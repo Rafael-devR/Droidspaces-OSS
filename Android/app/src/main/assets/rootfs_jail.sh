@@ -47,7 +47,21 @@ trap '"$BB" rm -rf "$ROOTFS/$JAIL"' EXIT
 PATH="/$JAIL" BUSYBOX_PATH="/$JAIL/busybox" "$BB" unshare -m -p -f -- "$BB" ash -c '
     bb=$1 root=$2 inside=$3
     shift 3
-    "$bb" mount --bind "$root" "$root" &&
-    "$bb" mount -o remount,bind,nodev,nosuid "$root" &&
+    echo "[JAIL-TRACE] pid=$$ mntns=$(readlink /proc/self/ns/mnt) root=$root"
+    echo "[JAIL-TRACE] mountpoint-before=$("$bb" mountpoint "$root" 2>&1 || true)"
+    grep -F " $root " /proc/mounts || true
+    echo "[JAIL-TRACE] bind-start"
+    if ! "$bb" mount --bind "$root" "$root"; then
+        echo "[JAIL-ERROR] bind failed: pid=$$ mntns=$(readlink /proc/self/ns/mnt)"
+        grep -F " $root " /proc/mounts || true
+        exit 1
+    fi
+    echo "[JAIL-TRACE] bind-ok"
+    if ! "$bb" mount -o remount,bind,nodev,nosuid "$root"; then
+        echo "[JAIL-ERROR] remount failed: pid=$$ mntns=$(readlink /proc/self/ns/mnt)"
+        grep -F " $root " /proc/mounts || true
+        exit 1
+    fi
+    echo "[JAIL-TRACE] remount-ok mountpoint=$("$bb" mountpoint "$root" 2>&1 || true)"
     exec "$bb" chroot "$root" "$inside" "$@"
 ' jail "$BB" "$ROOTFS" "/$JAIL/busybox" "$@"

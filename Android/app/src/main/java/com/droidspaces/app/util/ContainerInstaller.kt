@@ -243,8 +243,11 @@ object ContainerInstaller {
         // tar decompresses itself: it fails on a corrupt or cut stream, and a decompressor
         // ahead of it in a pipe would fail alone, with only tar's status coming back.
         val z = if (tarball.lowercase().endsWith(".xz")) "J" else "z"
+        val trace = "echo '[EXTRACT-TRACE] pid='\$\$' mntns='\$(readlink /proc/self/ns/mnt); " +
+            "grep -F ' ${quote(destination)} ' /proc/mounts || true; " +
+            "mountpoint ${quote(destination)} 2>&1 || true; "
         Root.change(
-            "$BUSYBOX_PATH cat ${quote(tarball)} | $jail ${quote(destination)} tar -x${z}pf - --numeric-owner $skip 2>&1",
+            "$trace $BUSYBOX_PATH cat ${quote(tarball)} | $jail ${quote(destination)} tar -x${z}pf - --numeric-owner $skip 2>&1",
             BULK_TIMEOUT_MS
         )
     }
