@@ -164,17 +164,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v5
-
-    - name: Test the Android rootfs extraction jail
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends busybox-static
-        sudo env BUSYBOX_PATH=/bin/busybox sh scripts/test-rootfs-jail.sh
+      with:
+        submodules: true
 
     - uses: actions/download-artifact@v4
       with:
         name: droidspaces-artifacts
         path: dist
+
+    - name: Test the Android rootfs extraction jail
+      run: |
+        apk=$(find dist -maxdepth 1 -name 'Droidspaces-universal-*.apk' -print -quit)
+        test -n "$apk"
+        unzip -p "$apk" assets/binaries/busybox-x86_64 > /tmp/droidspaces-busybox
+        chmod 755 /tmp/droidspaces-busybox
+        sudo env BUSYBOX_PATH=/tmp/droidspaces-busybox sh scripts/test-rootfs-jail.sh
 
     # require_daemon() skips a whole module instead of failing, so a daemon
     # that never came up would pass as "all skipped": wait for it and fail

@@ -44,15 +44,7 @@ trap '"$BB" rm -rf "$ROOTFS/$JAIL"' EXIT
 # Not exec: the trap above still has to clean up.
 # PATH is the jail's own directory, where the only file is not named like any
 # command: an empty PATH would mean the current directory, the rootfs's /.
-run_unshare() {
-    if [ -n "${DS_UNSHARE_BIN:-}" ]; then
-        PATH="/$JAIL" BUSYBOX_PATH="/$JAIL/busybox" "$DS_UNSHARE_BIN" "$@"
-    else
-        PATH="/$JAIL" BUSYBOX_PATH="/$JAIL/busybox" "$BB" unshare "$@"
-    fi
-}
-
-run_unshare -m -p -f -- "$BB" ash -c '
+PATH="/$JAIL" BUSYBOX_PATH="/$JAIL/busybox" "$BB" unshare -m -p -f -- "$BB" ash -c '
     bb=$1 root=$2 inside=$3
     shift 3
     mntns=$("$bb" readlink /proc/self/ns/mnt)

@@ -15,7 +15,6 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-command -v unshare >/dev/null
 "$busybox" --list | grep -qx readlink
 "$busybox" --list | grep -qx grep
 "$busybox" --list | grep -qx awk
@@ -32,7 +31,7 @@ before=$(readlink /proc/self/ns/mnt)
 grep -F " $root " /proc/self/mountinfo >/dev/null
 mountpoint -q "$root"
 
-cat "$archive" | BUSYBOX_PATH="$busybox" DS_UNSHARE_BIN="$(command -v unshare)" /bin/sh "$repo/Android/app/src/main/assets/rootfs_jail.sh" "$root" tar -xpf -
+cat "$archive" | BUSYBOX_PATH="$busybox" /bin/sh "$repo/Android/app/src/main/assets/rootfs_jail.sh" "$root" tar -xpf -
 
 [ "$(cat "$root/etc/jail-test")" = 'jail extraction passed' ]
 mountpoint -q "$root"
