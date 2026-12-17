@@ -89,10 +89,14 @@ PATH="/$JAIL" BUSYBOX_PATH="/$JAIL/busybox" "$BB" unshare -m -p -f -- "$BB" ash 
     "$bb" echo "[JAIL-TRACE] remount-ok"
     "$bb" grep -F " $root " /proc/mounts || true
     "$bb" grep -F " $root " /proc/self/mountinfo || true
-    if ! "$bb" awk -v root="$root" '$5 == root && $6 ~ /nodev/ && $6 ~ /nosuid/ { ok = 1 } END { exit !ok }' /proc/self/mountinfo; then
+    mountline=$("$bb" grep -F " $root " /proc/self/mountinfo)
+    case "$mountline" in
+        *nodev*nosuid*|*nosuid*nodev*) ;;
+        *)
         "$bb" echo "[JAIL-ERROR] remount options missing for $root"
         exit 1
-    fi
+        ;;
+    esac
     "$bb" mountpoint "$root"
     exec "$bb" chroot "$root" "$inside" "$@"
 ' jail "$BB" "$ROOTFS" "/$JAIL/busybox" "$@"

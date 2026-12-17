@@ -24,7 +24,7 @@ trap cleanup EXIT HUP INT TERM
 mkdir -p "$root" "$tmp/input/etc"
 printf 'jail extraction passed\n' > "$tmp/input/etc/jail-test"
 tar -C "$tmp/input" -cpf "$archive" .
-mount --bind "$root" "$root"
+mount -t tmpfs -o size=64m tmpfs "$root"
 mounted=1
 
 before=$(readlink /proc/self/ns/mnt)
