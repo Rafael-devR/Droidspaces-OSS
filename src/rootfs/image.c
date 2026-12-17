@@ -184,6 +184,44 @@ static int loop_attach(const char *img_path, char *loop_path_out,
 
   long devnr = ioctl(ctl_fd, LOOP_CTL_GET_FREE);
   close(ctl_fd);
+  if (is_android()) {
+    /* Android can return a minor whose /dev/loopN alias is absent while its
+     * usable node exists as /dev/block/loopN. Probe the exposed block pool,
+     * high minors first, and accept only nodes the kernel reports detached. */
+    long max_minor = -1;
+    DIR *dir = opendir("/sys/block");
+    if (dir) {
+      struct dirent *entry;
+      while ((entry = readdir(dir)) != NULL) {
+        if (strncmp(entry->d_name, "loop", 4) != 0)
+          continue;
+        char *end = NULL;
+        long n = strtol(entry->d_name + 4, &end, 10);
+        if (end != entry->d_name + 4 && *end == '\0' && n > max_minor)
+          max_minor = n;
+      }
+      closedir(dir);
+    }
+    for (long n = max_minor; n >= 0; --n) {
+      char candidate[64];
+      snprintf(candidate, sizeof(candidate), "/dev/block/loop%ld", n);
+      int fd = open(candidate, O_RDWR | O_CLOEXEC);
+      if (fd < 0) {
+        snprintf(candidate, sizeof(candidate), "/dev/loop%ld", n);
+        fd = open(candidate, O_RDWR | O_CLOEXEC);
+      }
+      if (fd < 0)
+        continue;
+      struct loop_info64 info;
+      int status = ioctl(fd, LOOP_GET_STATUS64, &info);
+      int status_errno = errno;
+      close(fd);
+      if (status < 0 && status_errno == ENXIO) {
+        devnr = n;
+        break;
+      }
+    }
+  }
   if (devnr < 0) {
     ds_error("LOOP_CTL_GET_FREE: %s", strerror(errno));
     return -1;

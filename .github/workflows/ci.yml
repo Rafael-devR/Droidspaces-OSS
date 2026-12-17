@@ -13,7 +13,7 @@ name: Droidspaces CI
 # key does not use gradle's defaults.
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "fix/android-sparse-loop-mount" ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ "main" ]

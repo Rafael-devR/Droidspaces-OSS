@@ -88,8 +88,14 @@ object SparseImageInstaller {
             val mountOptions = "loop,rw,nosuid,nodev,nodelalloc,noatime,nodiratime,init_itable=0"
             val mountCmd = "${Constants.BUSYBOX_BINARY_PATH} mount -t ext4 -o $mountOptions ${quote(imgPath)} ${quote(mountPoint)} || " +
                           "mount -t ext4 -o $mountOptions ${quote(imgPath)} ${quote(mountPoint)}"
-
-            runRootCommand(mountCmd, logger) ?: throw Exception("Failed to mount sparse image. Your kernel might not support loop mounts here.")
+            val verifiedMount = "grep -F ' ${quote(mountPoint)} ' /proc/mounts >/dev/null"
+            val nativeLoopFallback = "loopdev=\$(/system/bin/losetup -f 2>/dev/null) && " +
+                "case \"\$loopdev\" in /dev/loop[0-9]*|/dev/block/loop[0-9]*) ;; *) exit 1 ;; esac && " +
+                "/system/bin/losetup \"\$loopdev\" ${quote(imgPath)} && " +
+                "(mount -t ext4 -o rw,nosuid,nodev,nodelalloc,noatime,nodiratime,init_itable=0 \"\$loopdev\" ${quote(mountPoint)} && $verifiedMount) || " +
+                "{ /system/bin/umount ${quote(mountPoint)} 2>/dev/null; /system/bin/losetup -d \"\$loopdev\" 2>/dev/null; exit 1; }"
+            val mountAndVerify = "($mountCmd && $verifiedMount) || ($nativeLoopFallback)"
+            runRootCommand(mountAndVerify, logger) ?: throw Exception("Failed to mount sparse image: automatic loop mount and native losetup fallback failed")
 
             try {
                 // 5. Extract Tarball
