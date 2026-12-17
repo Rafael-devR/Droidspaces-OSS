@@ -44,7 +44,15 @@ trap '"$BB" rm -rf "$ROOTFS/$JAIL"' EXIT
 # Not exec: the trap above still has to clean up.
 # PATH is the jail's own directory, where the only file is not named like any
 # command: an empty PATH would mean the current directory, the rootfs's /.
-PATH="/$JAIL" BUSYBOX_PATH="/$JAIL/busybox" "$BB" unshare -m -p -f -- "$BB" ash -c '
+run_unshare() {
+    if [ -n "${DS_UNSHARE_BIN:-}" ]; then
+        PATH="/$JAIL" BUSYBOX_PATH="/$JAIL/busybox" "$DS_UNSHARE_BIN" "$@"
+    else
+        PATH="/$JAIL" BUSYBOX_PATH="/$JAIL/busybox" "$BB" unshare "$@"
+    fi
+}
+
+run_unshare -m -p -f -- "$BB" ash -c '
     bb=$1 root=$2 inside=$3
     shift 3
     mntns=$("$bb" readlink /proc/self/ns/mnt)
@@ -78,7 +86,9 @@ PATH="/$JAIL" BUSYBOX_PATH="/$JAIL/busybox" "$BB" unshare -m -p -f -- "$BB" ash 
     "$bb" echo "[JAIL-TRACE] bind-ok"
     "$bb" grep -F " $root " /proc/mounts || true
     "$bb" grep -F " $root " /proc/self/mountinfo || true
-    if ! "$bb" mount -o remount,bind,nodev,nosuid "$root"; then
+    # BusyBox mount requires both source and target for a bind remount on
+    # Android. Toybox accepts the one-argument form, but BusyBox does not.
+    if ! "$bb" mount -o remount,bind,nodev,nosuid "$root" "$root"; then
         mntns=$("$bb" readlink /proc/self/ns/mnt)
         "$bb" echo "[JAIL-ERROR] remount failed pid=$$ mntns=$mntns"
         "$bb" grep -F " $root " /proc/self/mountinfo || true
@@ -87,6 +97,10 @@ PATH="/$JAIL" BUSYBOX_PATH="/$JAIL/busybox" "$BB" unshare -m -p -f -- "$BB" ash 
     "$bb" echo "[JAIL-TRACE] remount-ok"
     "$bb" grep -F " $root " /proc/mounts || true
     "$bb" grep -F " $root " /proc/self/mountinfo || true
+    if ! "$bb" awk -v root="$root" '$5 == root && $6 ~ /nodev/ && $6 ~ /nosuid/ { ok = 1 } END { exit !ok }' /proc/self/mountinfo; then
+        "$bb" echo "[JAIL-ERROR] remount options missing for $root"
+        exit 1
+    fi
     "$bb" mountpoint "$root"
     exec "$bb" chroot "$root" "$inside" "$@"
 ' jail "$BB" "$ROOTFS" "/$JAIL/busybox" "$@"
